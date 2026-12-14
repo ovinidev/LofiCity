@@ -12,7 +12,7 @@ import {
 } from '../engine/palette';
 import { peopleCap } from '../sky/rhythm';
 import { S } from '../sky/state';
-import { allowedArchetypes } from './street-rules';
+import { allowedArchetypes, shoppingBag } from './street-rules';
 import { type Shelter, WET_KEEP, opensUmbrella, parasolWeather, raining, shelterAt, shelterWait } from './rain-rules';
 import { BUY_SECS, SIP_SECS, type HeatLevel, buysCoco, cocoOpen, heatLevel, pickDrink, sipGap, sipRaise } from './heat-rules';
 
@@ -394,7 +394,7 @@ function drinkRaised(p: Person, X: number, yHead: number, yT: number, f: number,
 }
 
 const STRIDE_RUN = [3, 0, 3, 0];
-function drawWalker(p: Person, yGround: number) {
+function drawWalker(p: Person, yGround: number, christmas?: boolean) {
   const f = p.dir, X = Math.round(p.x), H = p.H, fr = (p.ph | 0) & 3, s = p.run ? STRIDE_RUN[fr] : STRIDE[fr];
   const yF = yGround - (p.run && fr & 1 ? 1 : 0); // runners bounce
   const kid = H <= 11, legL = kid ? 4 : Math.round(H * 0.37), yHead = yF - H + 1 + (p.stoop ? 1 : 0);
@@ -434,6 +434,19 @@ function drawWalker(p: Person, yGround: number) {
   if (p.cane) for (let y = yT + 4; y <= yF; y++) put(X + 3 * f, y, BARK);
   head(p, raise >= 1 ? hx - f : hx, yHead, f); // tilted back while the drink is at the mouth
   if (raise > 0) drinkRaised(p, hx, yHead, yT, f, raise >= 1);
+  const style = p.H + p.topC;
+  if (christmas && !p.run && style % 3 !== 0 && !p.hat && p.umb === 255) {
+    rect(hx - 1, yHead - 2, 3, 2, CRED); rect(hx - 2, yHead, 5, 1, WHITE);
+    put(hx - f, yHead - 3, CRED); put(hx - f * 2, yHead - 2, CRED); put(hx - f * 3, yHead - 1, WHITE);
+  }
+  const bag = shoppingBag(style, christmas);
+  if (bag && !kid && freeHand(p) && !p.phone && !p.drink && p.box === 255) {
+    const bx = armX + f;
+    put(bx, yT + 4, WOOD); rect(bx - 1, yT + 5, 4, 4, bag === 'paper' ? CBEIGE : f === 1 ? CRED : CGREEN);
+    if (bag === 'gift') {
+      rect(bx, yT + 5, 1, 4, CYELL); rect(bx - 1, yT + 6, 4, 1, CYELL);
+    } else rect(bx + 2, yT + 5, 1, 4, WOOD);
+  }
   umbrella(p, X + f, yHead - 5);
   if (p.dog !== 255) drawDog(X + 9 * f, yF, f, p.dog, p.ph, [armX, yT + 4]);
   if (p.push !== 255) { // pushcart: box on a wheel, handles to the hands
@@ -483,13 +496,13 @@ function drawChair(p: Person, yF: number) {
 }
 
 /** Draws everyone on the given lanes, back lane first. */
-export function drawPeople() {
+export function drawPeople(christmas?: boolean) {
   const order = lanes.map((l, i) => [l.y, i] as const).sort((a, b) => a[0] - b[0]);
   for (const [y, li] of order)
     for (const p of P) {
       if (!p.on || p.lane !== li) continue;
       if (p.kind === Kind.Bike) drawBike(p, y);
       else if (p.kind === Kind.Chair) drawChair(p, y);
-      else drawWalker(p, y);
+      else drawWalker(p, y, christmas);
     }
 }

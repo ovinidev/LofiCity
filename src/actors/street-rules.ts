@@ -69,3 +69,10 @@ export const BIKE_ARCHETYPES: ReadonlySet<string> = new Set(['bike', 'delivery']
 export function allowedArchetypes<T extends string>(weights: [T, number][], bikes: boolean): [T, number][] {
   return bikes ? weights : weights.filter(([a]) => !BIKE_ARCHETYPES.has(a));
 }
+
+/** Only shopping streets opt in. The same adult keeps the same bag for the whole walk. */
+export function shoppingBag(style: number, christmas?: boolean) {
+  if (christmas === undefined) return null;
+  if (christmas) return 'gift';
+  return style % 3 === 0 ? 'paper' : null;
+}

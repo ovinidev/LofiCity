@@ -18,9 +18,10 @@
 
    The photo shows no theatre sign, so none is drawn. The small brand panels on the billboard and the
    red sign at the right edge are not legible in the photo and are left without lettering. */
-import { L, Lp, WW, blitLayer, getW, newLayer, put, rect, sx, sy } from '../engine/gfx';
+import { L, Lget, Lp, WW, blitLayer, getW, newLayer, put, rect, sx, sy } from '../engine/gfx';
 import { bay, hashf, mulberry32 } from '../engine/math';
 import {
+  CHURCHL, FILAMENT, GLASS, GLAZE, INK, IVORY, LIT, PAVER, ROSE, SIENNA, SLATE, WINE,
   ASPH, BFAR, BMID, BNEAR, CBEIGE, CBLUE, CGREEN, CNAVY, CRED, CYELL, FBLUE, FLILAC, FORNG, GOLD, LIGHT, MAGD, STEEL, STONE,
   STONEL, TERRA, TILEW, VOID, WDIM, WHITE, WOOD, SKIN1, SKIN2, SKIN3, SKIN4, HAIR1, HAIR2, HAIR3, FPINK, AMB, FWG, SIGR, HALOOK, UMB,
 } from '../engine/palette';
@@ -38,9 +39,11 @@ import {
 import { S, hourIn } from '../sky/state';
 import { drawFog, drawSky, drawStreet, type Street } from './common';
 import {
-  type Lamp, type Opening, bandeirolas, christmasStar, drawOpenings, isNight, lampLight, lampPool, lampPost, lampRoadPool, nightSpill, pole,
+  type Lamp, type Opening, bandeirolas, drawOpenings, isNight, lampLight, lampPool, lampPost, lampRoadPool, nightSpill, pole,
   text, textW, wire, wireCurve,
 } from './br-kit';
+import { Christmas } from './esperanca-christmas';
+import { bed, highSky, roof, sash, stroke, town } from './esperanca-street';
 import type { Scene } from './types';
 
 const HORIZON = 110, STREET = 147, SH = 180 - STREET, GROUND = 140;
@@ -49,56 +52,52 @@ const ZEBRA0 = 70, ZEBRA1 = 96;
 /** The stop line, a few px before the stripes (br-traffic's STOP_GAP), and the signal post at the far kerb. */
 const STOP_X = ZEBRA0 - 3, SIG_X = ZEBRA1 + 4;
 const wr = mulberry32(0xca5a);
-const far = newLayer(), mid = newLayer(), front = newLayer(), near = newLayer();
+const far = newLayer(), mid = newLayer(), litMid = newLayer(), front = newLayer(), near = newLayer(), parked = newLayer();
 const street: Street = { y0: STREET, base: new Uint8Array(SH * WW), pud: new Uint8Array(SH * WW), jit: precip.jit };
 const LAMPS: Lamp[] = [{ x: 150, top: 70, ground: GROUND, arms: 1 }];
 /** Shop fronts (drawn open or shut each frame) and the dark glass bands of the tall block. */
 const shops: Opening[] = [];
-const glass: Opening[] = [];
+const glass: Opening[] = [], sideWindows: Opening[] = [];
 // the tall block
 const B0 = 190, B1 = 295, BX = 242;
 
 function buildFar() {
+  town(far, 7, 51);
   for (let x = -4; x < WW;) { const w = 14 + ((wr() * 22) | 0), top = 72 + ((wr() * 18) | 0); L(far, x, top, w, GROUND - top, BFAR); x += w + ((wr() * 3) | 0); }
 }
 
 /** The tall block with the billboard. */
 function buildBlock() {
   // rounded parapet behind the billboard
-  for (let i = -13; i <= 13; i++) { const y = Math.round(34 - Math.sqrt(1 - (i / 13) ** 2) * 8); L(mid, BX + i, y, 1, 36 - y, CBEIGE); L(mid, BX + i, y, 1, 2, CRED); }
+  for (let i = -13; i <= 13; i++) { const y = Math.round(-16 - Math.sqrt(1 - (i / 13) ** 2) * 8); L(mid, BX + i, y, 1, -14 - y, CBEIGE); L(mid, BX + i, y, 1, 2, CRED); }
   // facade: cream tiles
-  L(mid, B0, 70, B1 - B0, GROUND - 70, CBEIGE);
-  for (let y = 72; y < 111; y += 4) L(mid, B0, y, B1 - B0, 1, STONEL);
-  for (let x = B0 + 3; x < B1; x += 6) L(mid, x, 70, 1, 41, STONEL);
-  L(mid, B0, 70, 2, GROUND - 70, STONE); L(mid, B1 - 2, 70, 2, GROUND - 70, STONE);
+  L(mid, B0, 36, B1 - B0, GROUND - 36, CBEIGE);
+  for (let y = 36; y < 111; y += 4) L(mid, B0, y, B1 - B0, 1, STONEL);
   // two bands of dark glass, each in two panels
-  for (const [y0, y1] of [[71, 86], [91, 107]] as const) for (const [x0, x1] of [[B0 + 2, 248], [256, B1 - 2]] as const) {
+  for (const [y0, y1] of [[39, 66], [74, 103]] as const) for (const [x0, x1] of [[B0 + 2, 248], [257, B1 - 2]] as const) {
     L(mid, x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, STONE);
     for (let x = x0; x < x1; x += 8) glass.push({ x, y: y0, w: Math.min(7, x1 - x), h: y1 - y0, kind: 'win', rank: wr(), tv: false });
   }
-  // Tiled centre pier and the reveal below the overhanging fascia.
-  L(mid, 248, 71, 1, 40, TILEW);
-  L(mid, 255, 71, 1, 40, STONE);
-  L(mid, B0, 108, B1 - B0, 1, TILEW);
   // white canopy, the open shop floor in two bays, pillars with red-white-blue bands
   L(mid, 181, 111, 122, 3, TILEW); L(mid, 181, 114, 122, 1, STONE);
   shops.push({ x: B0 + 3, y: 116, w: 248 - B0 - 3, h: GROUND - 116, kind: 'shop', rank: 0, tv: false });
   shops.push({ x: 258, y: 116, w: B1 - 261, h: GROUND - 116, kind: 'shop', rank: 0.1, tv: false });
   for (const px of [B0, 248, B1 - 3]) { L(mid, px, 114, px === 248 ? 10 : 3, GROUND - 114, CBEIGE); L(mid, px, 121, px === 248 ? 10 : 3, 3, CRED); L(mid, px, 124, px === 248 ? 10 : 3, 2, TILEW); L(mid, px, 126, px === 248 ? 10 : 3, 3, CBLUE); }
   // the billboard
-  L(mid, B0 - 1, 34, B1 - B0 + 2, 37, TILEW); L(mid, B0 - 1, 34, B1 - B0 + 2, 1, CRED); L(mid, B0 - 1, 70, B1 - B0 + 2, 1, STONE);
+  L(mid, B0 - 1, -16, B1 - B0 + 2, 52, TILEW); L(mid, B0 - 1, -16, B1 - B0 + 2, 1, CRED);
+  L(mid, B0 - 1, 35, B1 - B0 + 2, 1, STONE);
   for (const x of [B0 + 2, B1 - 15]) {
-    for (const [y, c] of [[38, CNAVY], [46, CGREEN], [54, CRED]] as const) {
+    for (const [y, c] of [[-10, CNAVY], [2, CGREEN], [14, CRED]] as const) {
       L(mid, x, y, 12, 6, STONEL);
       L(mid, x + 1, y, 10, 5, TILEW);
-      L(mid, x + 2, y + 2, 8, 2, c);
+      for (let j = 0; j < 8; j++) L(mid, x + 2 + j, y + 2, 1, j % 3 ? 2 : 1, c);
     }
   }
   for (let x = B0 + 4; x < B1; x += 13) {
-    L(mid, x, 23, 1, 11, STEEL);
-    L(mid, x - 2, 21, 5, 3, BNEAR);
-    L(mid, x - 1, 22, 3, 1, STONEL);
-    L(mid, x + 2, 35, 3, 2, STONEL);
+    L(mid, x, -33, 1, 17, STEEL);
+    L(mid, x - 2, -35, 5, 3, BNEAR);
+    L(mid, x - 1, -34, 3, 1, LIT);
+    L(mid, x + 2, -15, 3, 2, STONEL);
   }
   logo();
 }
@@ -106,54 +105,81 @@ function buildBlock() {
 /** Pitched red surround, yellow inset and the tall blue shop lettering. */
 function logo() {
   for (let dx = -37; dx <= 37; dx++) {
-    const roof = 36 + Math.round(Math.abs(dx) / 5);
+    const roof = -10 + Math.round(Math.abs(dx) / 5);
     L(mid, BX + dx, roof, 1, 3, CRED);
     if (Math.abs(dx) > 35) continue;
-    L(mid, BX + dx, roof + 3, 1, 60 - roof, CRED);
-    if (Math.abs(dx) < 33) L(mid, BX + dx, roof + 3, 1, 58 - roof, CYELL);
+    L(mid, BX + dx, roof + 3, 1, 22 - roof, CRED);
+    if (Math.abs(dx) < 33) L(mid, BX + dx, roof + 3, 1, 20 - roof, CYELL);
   }
   // The lower-case word mark follows the roof pitch. Draw the relief first.
   for (const offset of [1, 0]) {
     let x = BX - 32 + offset;
     for (const ch of 'decorama') {
-      const y = 42 + Math.round(Math.abs(x - offset + 3 - BX) / 5) + offset;
-      const h = 59 + offset - y;
+      const y = -3 + Math.round(Math.abs(x - offset + 3 - BX) / 5) + offset;
+      const h = 21 + offset - y;
       const ink = offset ? VOID : CBLUE;
       const stroke = (dx: number, dy: number, w: number, height: number) => L(mid, x + dx, y + dy, w, height, ink);
       stroke(0, ch === 'a' ? 5 : 1, 2, h - (ch === 'a' ? 5 : 1));
       stroke(1, 0, 4, 2);
       if (ch !== 'r' && ch !== 'm') stroke(1, h - 2, 5, 2);
-      if (ch === 'a' || ch === 'e') stroke(1, 5, 5, 2);
-      if (ch === 'd') stroke(4, -4, 2, h + 4);
-      if (ch === 'e') stroke(4, 1, 2, 5);
+      if (ch === 'a' || ch === 'e') stroke(1, ch === 'a' ? 5 : 9, 5, 2);
+      if (ch === 'd') stroke(4, -7, 2, h + 7);
+      if (ch === 'e') stroke(4, 1, 2, 9);
       if (ch === 'o' || ch === 'a' || ch === 'm') stroke(4, 1, 2, h - 1);
       if (ch === 'm') { stroke(5, 0, 4, 2); stroke(8, 1, 2, h - 1); }
       x += ch === 'm' ? 11 : ch === 'r' ? 6 : 8;
     }
   }
-  text(mid, 'CASA DE AMIGOS', BX - (textW('CASA DE AMIGOS') >> 1), 64, CNAVY);
+  for (const d of [-1, 1]) stroke(mid, BX - d * 5, -12, BX + d * 37, -2, CRED);
+  const label = 'CASA DE AMIGOS';
+  for (const dx of [1, 0]) text(mid, label, BX - (textW(label) >> 1) + dx, 28, dx ? SLATE : INK);
 }
 
 /** Continuous diagonal reflections across the panes, retaining the shared night lighting. */
-function shopWindows() {
-  drawOpenings(glass, false);
-  const night = isNight();
+function buildDayGlass() {
   for (const pane of glass) {
-    if (pane.x < B0 || pane.x >= B1) continue;
     const { x, y, w, h } = pane;
-    if (!night) {
-      rect(x, y, w, h, BNEAR);
-      for (let j = 1; j < h - 2; j++) for (let i = 0; i < w; i++) {
-        const stripe = (x + i + (j >> 1)) % 33;
-        if (stripe < 7 || stripe === 9) put(x + i, y + j, stripe === 0 ? STEEL : BMID);
-      }
-      rect(x, y + h - 2, w, 1, WDIM);
+    L(mid, x, y, w, h, GLASS);
+    for (let j = 1; j < h - 2; j++) for (let i = 0; i < w; i++) {
+      const stripe = (x + i + (j >> 1)) % 41;
+      if (stripe < 12 || stripe === 15) Lp(mid, x + i, y + j, stripe === 0 ? FBLUE : GLAZE);
     }
-    rect(x, y, w, 1, VOID);
-    rect(x, y + h - 1, w, 1, BNEAR);
-    put(x, y + 2, STONEL);
+    paneDetails(pane, false);
   }
 }
+
+function shopWindows() {
+  drawOpenings(sideWindows, false);
+  if (!isNight()) return;
+  drawOpenings(glass, false);
+  for (const pane of glass) paneDetails(pane, true);
+}
+
+function paneDetails(pane: Opening, night: boolean) {
+  const paint = night ? rect : dayRect;
+  const dot = night ? put : dayPoint;
+  const { x, y, w, h } = pane;
+  paint(x, y, w, 2, INK);
+  paint(x, y + 2, w, 1, BMID);
+  paint(x, y + h - 2, w, 2, INK);
+  const level = y + h - 3;
+  if (w >= 5) {
+    if (pane.rank < 0.34) {
+      paint(x + 1, level - 11, 5, 12, BNEAR); paint(x + 2, level - 10, 4, 10, SLATE);
+      paint(x + 2, level - 7, 4, 1, STONEL); dot(x + 4, level - 5, INK);
+    } else if (pane.rank < 0.76) {
+      paint(x, level - 4, w, 5, CNAVY);
+      paint(x + 1, level - 5, w - 2, 4, night ? SIENNA : STEEL);
+      paint(x + 1, level - 2, w - 1, 1, PAVER);
+    }
+    paint(x + 1, y + 4, 4, 1, night && pane.rank < 0.25 ? LIGHT : WDIM);
+    paint(x, y + 7, w, 1, BNEAR);
+    dot(x + 1, y + 8, TILEW);
+  }
+}
+
+function dayRect(x: number, y: number, w: number, h: number, c: number) { L(mid, x, y, w, h, c); }
+function dayPoint(x: number, y: number, c: number) { Lp(mid, x, y, c); }
 
 /** A shop board with lettering centred on it. */
 function board(x: number, y: number, w: number, h: number, bg: number, str: string, fg: number, s = 1, ty = -1) {
@@ -172,8 +198,8 @@ function buildLeft() {
   shops.push({ x: 4, y: 118, w: 48, h: GROUND - 118, kind: 'shop', rank: 0.2, tv: false });
   // lilac building, three storeys, with JM BOLOS
   L(mid, 57, 64, 67, GROUND - 64, FLILAC); L(mid, 56, 63, 69, 2, TILEW);
-  for (const x of [71, 83, 95]) { L(mid, x - 1, 74, 9, 10, TILEW); glass.push({ x, y: 75, w: 7, h: 8, kind: 'win', rank: wr(), tv: wr() < 0.3 }); }
-  for (const x of [64, 108]) { L(mid, x - 1, 86, 9, 9, TILEW); glass.push({ x, y: 87, w: 7, h: 7, kind: 'win', rank: wr(), tv: false }); }
+  for (const x of [71, 83, 95]) { L(mid, x - 1, 74, 9, 10, TILEW); sideWindows.push({ x, y: 75, w: 7, h: 8, kind: 'win', rank: wr(), tv: wr() < 0.3 }); }
+  for (const x of [64, 108]) { L(mid, x - 1, 86, 9, 9, TILEW); sideWindows.push({ x, y: 87, w: 7, h: 7, kind: 'win', rank: wr(), tv: false }); }
   board(76, 100, 35, 15, MAGD, 'JM BOLOS', GOLD);
   Lp(mid, 78, 102, GOLD); Lp(mid, 79, 101, GOLD); Lp(mid, 80, 102, GOLD); // the little crown over the name
   shops.push({ x: 60, y: 118, w: 50, h: GROUND - 118, kind: 'shop', rank: 0.3, tv: false });
@@ -245,7 +271,7 @@ function buildFront() {
 }
 
 function buildGround() {
-  for (let d = 0; d < SH; d++) for (let x = 0; x < WW; x++) street.base[d * WW + x] = wr() < 0.08 ? STONE : ASPH;
+  for (let d = 0; d < SH; d++) for (let x = 0; x < WW; x++) street.base[d * WW + x] = wr() < 0.035 ? STEEL : d < 3 || d > 30 ? BNEAR : ASPH;
   for (let x = 6; x < WW; x += 24) for (let i = 0; i < 12; i++) if (x + i < ZEBRA0 - 4 || x + i > ZEBRA1 + 4) street.base[14 * WW + x + i] = TILEW; // lane dashes
   for (let d = 1; d < SH; d++) for (let x = ZEBRA0; x < ZEBRA1; x++) street.base[d * WW + x] = (d + 1) % 5 < 3 ? TILEW : ASPH;
   for (let d = 1; d < SH; d++) street.base[d * WW + STOP_X] = street.base[d * WW + STOP_X + 1] = TILEW; // stop line, just ahead of a stopped front
@@ -258,34 +284,177 @@ function buildGround() {
 // ---------- dynamic ----------
 const shopsOpen = () => S.cal.weekday !== 0 && hourIn(S.cal.hour, 8, 18);
 
-/** Appliances and furniture on the open shop floor of the tall block. */
-function shopFloor() {
-  if (!shopsOpen()) return;
-  for (const x of [196, 206, 216, 262, 272]) { rect(x, 128, 7, 12, TILEW); rect(x + 1, 130, 5, 1, STONEL); rect(x + 5, 133, 1, 3, STEEL); }
-  rect(282, 132, 10, 5, WOOD); rect(282, 137, 1, 3, WOOD); rect(291, 137, 1, 3, WOOD); rect(228, 131, 14, 6, CBLUE); rect(228, 131, 14, 1, FBLUE);
+function trim() {
+  roof(mid, 0, 55, 57, 3, 0.08); roof(mid, 0, 84, 56, 2, 0.1);
+  for (const x of [6, 24]) sash(mid, x, 70, 11, 13, x === 24);
+  for (const x of [130, 141, 160, 172]) sash(mid, x, x < 152 ? 75 : 90, 7, 10, x % 2 === 1);
+  for (const [x, w, y] of [[57, 67, 64], [124, 28, 70], [152, 34, 84], [365, 43, 88]]) {
+    L(mid, x, y, w, 1, TILEW); L(mid, x + 1, y + 1, w - 1, 2, SLATE);
+    L(mid, x, y + 3, 2, 94 - y, STONEL);
+    for (let i = x + 3; i < x + w; i += 5) L(mid, i, y + 1, 2, 2, STONE);
+  }
+  for (const x of [296, 319, 341, 362]) {
+    L(mid, x, 100, 1, 40, WINE); L(mid, x + 3, 106, 1, 34, SIENNA);
+    for (const y of [101, 118, 135]) {
+      L(mid, x - 1, y, 6, 3, WINE); L(mid, x - 1, y, 6, 1, ROSE);
+    }
+  }
+  for (const x of [302, 324, 346]) {
+    L(mid, x + 1, 108, 11, 1, SIENNA); L(mid, x + 1, 109, 1, 7, STONEL);
+    L(mid, x + 4, 110, 5, 3, CBEIGE); Lp(mid, x + 6, 111, TILEW);
+    L(mid, x - 1, 121, 17, 2, STONE);
+    L(mid, x - 1, 138, 17, 2, SLATE);
+    L(mid, x + 5, 135, 4, 1, INK);
+  }
+  for (const [x, w, y] of [[1, 54, 114], [58, 53, 114], [111, 40, 123], [366, 41, 120], [409, 47, 121]]) {
+    L(mid, x, y, w, 3, INK);
+    for (let i = 0; i < w; i++) {
+      L(mid, x + i, y, 1, 2, i % 8 < 4 ? TILEW : x < 55 || x > 360 ? CBLUE : CRED);
+      if (i % 7 < 3) Lp(mid, x + i, y + 2, FILAMENT);
+    }
+  }
+  for (const x of [58, 69, 118, 147, 184, 291, 364, 406, 456]) {
+    L(mid, x, 122, 1, 18, SLATE);
+    for (let y = 125; y < 140; y += 6) L(mid, x - 1, y, 2, 1, STEEL);
+  }
+  for (const [x, y] of [[57, 91], [82, 92], [411, 100], [435, 100]]) bed(mid, x, y + 9, 14);
+  for (const [x, w] of [[5, 45], [62, 48], [114, 34], [194, 52], [258, 32], [371, 31], [413, 42]]) {
+    L(front, x, 140, w, 1, SLATE);
+    for (let i = 3; i < w; i += 11) {
+      L(front, x + i, 119 + (x > 300 || x === 114 ? 7 : 0), 4, 1, LIT);
+    }
+  }
+  for (let x = B0; x < B1; x += 7) {
+    L(mid, x, 36, 1, 75, CHURCHL);
+    for (let y = 37; y < 111; y += 4) Lp(mid, x + 1, y, STONE);
+  }
+  for (const y of [36, 71, 106]) {
+    L(mid, B0, y, B1 - B0, 2, STONEL);
+    L(mid, B0, y, B1 - B0, 1, TILEW);
+    L(mid, B0, y + 2, B1 - B0, 1, SLATE);
+  }
+  L(mid, 248, 36, 9, 74, CHURCHL);
+  for (let y = 36; y < 110; y += 4) L(mid, 248, y, 9, 1, CBEIGE);
+  L(mid, 252, 36, 1, 74, STONEL);
+  L(mid, 256, 36, 1, 74, SLATE);
+  for (const x of [4, 178, 298, 450]) bed(front, x, 142, 8);
+}
+
+function christmasAvenue() {
+  const c = new Christmas();
+  c.curtain(0, -78, 190, -57, 24); c.curtain(294, -57, 480, -78, 24);
+  L(c.layer, 188, -57, 110, 1, GOLD);
+  c.banner(BX, -57, 2);
+  c.swag(0, -14, 150, 70, 15); c.swag(150, 70, 190, 0, 7);
+  c.swag(294, 0, 378, 36, 10); c.swag(378, 36, 480, -15, 10);
+  c.post(150, 70, 140);
+  for (let y = 42; y <= 109; y += 4) c.bulb(377, y);
+  for (const [x, y, w] of [[0, 95, 54], [57, 65, 67], [190, 103, 61], [251, 103, 45], [296, 96, 69], [366, 102, 43], [409, 99, 48]]) {
+    c.swag(x, y, x + w, y, 6, true); c.bow(x, y);
+  }
+  for (const x of [190, 294]) for (let y = -16; y < 110; y += 3) c.bulb(x, y);
+  for (let x = 190; x < 296; x += 4) c.bulb(x, -17);
+  for (const x of [26, 90, 331, 435]) c.wreath(x, x === 331 ? 112 : 84, 7);
+  c.wreath(252, 71, 10);
+  c.tree(176, 141, 49);
+  c.tree(354, 140, 36);
+  return c;
+}
+let decorations: Christmas | undefined;
+
+function buildStorefronts() {
+  for (const { x, y, w, h } of shops) {
+    L(mid, x, y, w, h, BNEAR); L(mid, x, y, w, 2, STEEL);
+  }
+  for (const [x, w, y] of [[4, 48, 121], [60, 50, 121], [113, 36, 127], [154, 26, 124],
+    [193, 55, 119], [258, 34, 119], [369, 36, 125], [411, 44, 126], [460, 20, 124]]) {
+    L(mid, x, y, w, 140 - y, GLASS);
+    L(mid, x + 1, y + 2, w - 2, 138 - y, INK);
+    L(mid, x + (w >> 1) - 3, y + 1, 7, 139 - y, BNEAR);
+    L(mid, x, 139, w, 1, STONEL);
+    for (let i = 3; i < w - 4; i += 9) L(mid, x + i, y + 1, 5, 1, IVORY);
+    if (x === 193 || x === 258) continue;
+    for (let i = 2; i < w - 4; i += 5) {
+      if (Math.abs(i - w / 2) < 5) continue;
+      const u = x + i;
+      if (x === 4) {
+        L(mid, u + 1, 126, 2, 2, PAVER);
+        L(mid, u, 128, 4, 5, i % 2 ? ROSE : FBLUE); L(mid, u + 1, 133, 2, 5, STEEL);
+      } else {
+        for (let j = 0; j < 2; j++) {
+          const v = 137 - j * 5;
+          L(mid, u - 1, v, 5, 1, STONEL);
+          const c = x === 60 ? FPINK : i % 2 ? FBLUE : CYELL;
+          L(mid, u, v - 2, 4, 2, c);
+          if (x === 60) { L(mid, u, v - 3, 4, 1, IVORY); Lp(mid, u + 1, v - 4, ROSE); }
+          if (x === 113) { Lp(mid, u, v - 2, INK); Lp(mid, u + 3, v - 2, INK); }
+        }
+      }
+    }
+  }
+  for (const x of [197, 206, 215, 260, 269]) {
+    L(mid, x, 125, 7, 14, STEEL); L(mid, x, 125, 6, 13, TILEW);
+    L(mid, x, 129, 6, 1, SLATE); L(mid, x + 4, 131, 1, 4, STEEL); Lp(mid, x + 1, 126, CBLUE);
+  }
+  L(mid, 280, 126, 10, 8, VOID); L(mid, 281, 127, 8, 5, GLAZE);
+  L(mid, 278, 134, 13, 3, WOOD); L(mid, 278, 137, 2, 3, INK); L(mid, 289, 137, 2, 3, INK);
+  L(mid, 228, 130, 16, 9, CNAVY);
+  for (const x of [229, 236]) { L(mid, x, 130, 6, 5, CBLUE); L(mid, x, 135, 6, 2, FBLUE); }
+}
+
+function parkedRow() {
+  for (let i = 0; i < 12; i++) {
+    const x = 329 + i * 10, y = 151 - i % 2, c = [GLASS, CRED, TILEW, INK, CBLUE][i % 5];
+    L(parked, x, y, 10, 2, VOID);
+    for (const dx of [0, 6]) {
+      L(parked, x + dx, y - 3, 4, 4, VOID);
+      L(parked, x + dx + 1, y - 2, 2, 2, STEEL);
+    }
+    L(parked, x + 1, y - 6, 6, 3, c); L(parked, x, y - 7, 4, 2, INK);
+    stroke(parked, x + 6, y - 7, x + 8, y - 2, STONEL);
+    Lp(parked, x + 6, y - 8, VOID); Lp(parked, x + 7, y - 9, STEEL);
+    Lp(parked, x + 1, y - 5, ROSE); Lp(parked, x + 7, y - 5, IVORY);
+    Lp(parked, x + 4, y - 6, TILEW);
+  }
+  L(parked, 450, 151, 30, 2, VOID); L(parked, 450, 145, 30, 6, TILEW);
+  L(parked, 455, 140, 18, 6, TILEW); L(parked, 454, 142, 21, 4, TILEW);
+  L(parked, 456, 141, 16, 5, GLASS); L(parked, 458, 141, 13, 1, GLAZE);
+  L(parked, 463, 140, 2, 10, STONEL); L(parked, 450, 149, 30, 2, STEEL);
+  L(parked, 450, 145, 2, 3, ROSE); L(parked, 477, 146, 3, 2, IVORY);
+  for (const x of [452, 472]) {
+    L(parked, x, 148, 5, 5, VOID); L(parked, x + 1, 149, 3, 3, STEEL); Lp(parked, x + 2, 150, INK);
+  }
 }
 
 /** At night the floodlights on top light up the billboard. */
-function billboard() {
-  if (!isNight()) return;
-  for (let y = 35; y < 70; y++) for (let x = B0; x < B1; x++) {
-    const face = getW(x, y);
-    if (face === TILEW) put(x, y, WHITE);
-    if (face === CYELL) put(x, y, AMB);
-    if (face === CBLUE) put(x, y, FBLUE);
+function buildLitFrontage() {
+  litMid.set(mid);
+  for (let y = -15; y < 35; y++) for (let x = B0; x < B1; x++) {
+    const face = Lget(mid, x, y);
+    if (face === TILEW) Lp(litMid, x, y, Math.abs((x - B0 + 2) % 13 - 6) < (y + 23) / 5 ? WHITE : STONEL);
+    if (face === CYELL) Lp(litMid, x, y, AMB);
+    if (face === CBLUE) Lp(litMid, x, y, GLASS);
   }
-  for (let x = B0 + 4; x < B1; x += 13) { put(x, 22, LIGHT); put(x - 1, 22, LIGHT); put(x + 1, 22, LIGHT); }
+  for (let x = B0 + 4; x < B1; x += 13) L(litMid, x - 1, -34, 3, 1, LIGHT);
+  text(litMid, 'ZARB', 6, 102, IVORY, 2);
+  text(litMid, 'JM BOLOS', 78, 105, FILAMENT);
+  text(litMid, 'OTICAS', 113, 98, WHITE);
+  text(litMid, 'DINIZ', 112, 104, WHITE, 2);
+  text(litMid, 'TUDO', 369, 112, WHITE);
+  text(litMid, 'LOJAO', 422, 113, FILAMENT);
+  for (const x of [297, 319, 341, 362]) {
+    L(litMid, x, 102, 3, 1, LIT);
+    L(litMid, x + 1, 106, 1, 11, ROSE);
+  }
 }
 
-/** Motorcycles parked at the far kerb on the right, and a white car at the end of the row. */
-function parked() {
-  const cols = [VOID, CRED, STONEL, VOID, TILEW, CRED, VOID, STONE, CRED, VOID, TILEW, VOID];
-  cols.forEach((c, i) => {
-    const x = 330 + i * 10, y = 152;
-    rect(x, y - 3, 2, 3, VOID); rect(x + 6, y - 3, 2, 3, VOID);
-    rect(x + 1, y - 5, 6, 2, c); rect(x + 1, y - 6, 3, 1, VOID); put(x + 7, y - 7, STEEL); put(x + 7, y - 6, STEEL);
-  });
-  rect(450, 146, 30, 6, TILEW); rect(456, 142, 18, 4, TILEW); rect(457, 143, 16, 2, WDIM); rect(453, 150, 4, 3, VOID); rect(472, 150, 4, 3, VOID);
+function shutterLights() {
+  for (const { x, w, y } of shops) {
+    for (let i = 1; i < w; i += 8) {
+      rect(x + i, y, 4, 1, FILAMENT);
+      for (let j = 1; j < 10; j++) if (j % 2) rect(x + i - 1, y + j, 5, 1, j < 4 ? SIENNA : SLATE);
+    }
+  }
 }
 
 // ---------- people crossing on the zebra ----------
@@ -391,25 +560,30 @@ function update(dt: number) {
   updateAnimals(dt);
   sigT += dt;
   const before = CROSSERS.map((c) => c.on && c.phase === 'cross');
-  tickSpawns(dt, S.festa || S.saoJoao ? 1.8 : 1.1); updatePeople(dt); updateCrossers(dt); updateCars(dt, 1); updateShopFronts(dt);
+  tickSpawns(dt, S.festa || S.saoJoao || S.natal ? 2.1 : 1.55); updatePeople(dt); updateCrossers(dt); updateCars(dt, 1); updateShopFronts(dt);
   if (CROSSERS.some((c, i) => c.on && c.phase === 'cross' && !before[i]) && sig().phase !== 'red') badStarts++;
   if (onRoad() && vehicleBetween(ZEBRA0, ZEBRA1)) conflicts++;
 }
 
 const FOG = [{ y: 104, h: 9, sp: 0.5 }];
 function render() {
-  drawSky(HORIZON); drawAnimalsSky(); drawLightning();
+  drawSky(HORIZON); highSky(HORIZON); drawAnimalsSky(); drawLightning();
   blitLayer(far); drawFireworks();
-  blitLayer(mid);
-  drawOpenings(shops, shopsOpen()); shopWindows(); shopFloor(); billboard();
+  const open = shopsOpen(), night = isNight();
+  blitLayer(night ? litMid : mid);
+  if (!open) {
+    drawOpenings(shops, false);
+    if (night) shutterLights();
+  }
+  shopWindows();
   drawFarPrecip();
   blitLayer(front);
   for (const l of LAMPS) { lampLight(l); lampPool(l); }
-  nightSpill(shops, shopsOpen()); drawSignals();
-  if (S.natal) christmasStar(LAMPS[0].x + 14, LAMPS[0].top - 10, 1);
+  nightSpill(shops, open); drawSignals();
+  if (S.natal) (decorations ??= christmasAvenue()).draw();
   if (S.festa || S.saoJoao) bandeirolas(166, 76, 378, 62, 10, 3);
-  drawAnimalsPerched(); drawPeople(); drawShopFronts(); drawAnimalsGround();
-  drawStreet(street); for (const l of LAMPS) lampRoadPool(l, 158); parked(); for (const c of CROSSERS) if (c.on) drawCrosser(c); drawCars();
+  drawAnimalsPerched(); drawPeople(S.natal); drawShopFronts(); drawAnimalsGround();
+  drawStreet(street); for (const l of LAMPS) lampRoadPool(l, 158); blitLayer(parked); for (const c of CROSSERS) if (c.on) drawCrosser(c); drawCars();
   blitLayer(near); drawNearSignals();
   drawRipples(); drawFog(FOG); drawNearPrecip();
 }
@@ -419,12 +593,16 @@ export const centroTeatro: Scene = {
   id: 'centro-teatro',
   name: 'Centro · Casa de Amigos',
   build() {
-    if (!built) { buildFar(); buildLeft(); buildBlock(); buildRight(); buildFront(); buildGround(); built = true; }
+    if (!built) {
+      buildFar(); buildLeft(); buildBlock(); buildRight(); buildFront(); trim(); parkedRow(); buildGround();
+      buildStorefronts(); buildLitFrontage(); buildDayGlass();
+      built = true;
+    }
     // in real rain, people without an umbrella wait under the shop canopy (well clear of the zebra)
-    setLanes([{ y: 142 }, { y: 144 }, { y: 146 }], { bikes: false, shelters: [{ x0: 186, x1: 298, cap: 4 }] });
+    setLanes([{ y: 142 }, { y: 144 }, { y: 146 }], { bikes: false, shelters: [{ x0: 5, x1: 51, cap: 2 }, { x0: 61, x1: 68, cap: 1 }, { x0: 114, x1: 145, cap: 2 }, { x0: 186, x1: 298, cap: 4 }, { x0: 368, x1: 405, cap: 2 }, { x0: 411, x1: 454, cap: 2 }] });
     // the shop floor under the canopy and the shops either side: staff out front, customers at every door
     setShopFronts([{ doors: shops.map((o) => o.x + (o.w >> 1)), y: 144, vendors: [108, 186, 365], weight: 1.8, open: shopsOpen, vest: CBLUE }]);
-    setupAnimals({ ground: [143, 145], dogs: 2, sleepSpots: [40, 330], lamps: LAMPS.map((l) => ({ x: l.x + 14, y: l.top })),
+    setupAnimals({ ground: [143, 145], dogs: 2, rock: [142, 144], sleepSpots: [40, 330], lamps: LAMPS.map((l) => ({ x: l.x + 14, y: l.top })),
       wires: [wireCurve(166, 68, 480, 40, 10), wireCurve(0, 46, 166, 68, 6)],
       walls: [{ x0: 297, x1: 364, y: 93 }, { x0: 57, x1: 124, y: 62 }] });
     setCarLanes(160, 174, 'br');
@@ -433,7 +611,7 @@ export const centroTeatro: Scene = {
     sigT = (S.ms / 1000) % cycleLength();
     setBrSignal(() => sig().phase);
     for (const c of CROSSERS) c.on = false;
-    configure({ roofs: [{ x0: B0, x1: B1, y: 33 }, { x0: 297, x1: 365, y: 93 }], tips: [{ x: 181, y: 114, end: GROUND }, { x: 302, y: 114, end: GROUND }],
+    configure({ roofs: [{ x0: B0, x1: B1, y: -16 }, { x0: 297, x1: 365, y: 93 }], tips: [{ x: 181, y: 114, end: GROUND }, { x: 302, y: 114, end: GROUND }],
       lamps: LAMPS.map((l) => ({ x: l.x + 14, y: l.top })), ground0: GROUND, horizon: HORIZON });
     for (let i = 0; i < 150; i++) update(1 / 30);
   },
