@@ -16,9 +16,13 @@ export const VOID = 0, SKY1 = 1, SKY2 = 2, SKY3 = 3, SKY4 = 4, HAZE = 5, GLOWO =
   CHURCH = 65, CHURCHD = 66, CHURCHL = 67, TERRA = 68, LEDW = 69, FPINK = 70, FBLUE = 71, FGREEN = 72, FORNG = 73,
   FLILAC = 74, MANTO = 75, GOLD = 76, TILEW = 77,
   /** A lit red traffic-light lamp (a light source). */
-  SIGR = 78;
+  SIGR = 78,
+  // Esperança foliage, masonry, glass, street and festive lamps
+  FOREST = 79, JADE = 80, LIME = 81, MOSS = 82, SIENNA = 83, CLAY = 84, SAND = 85, IVORY = 86,
+  INK = 87, GLASS = 88, GLAZE = 89, SLATE = 90, PAVER = 91, ROSE = 92, WINE = 93,
+  FILAMENT = 94, RUBY = 95, MINT = 96, ICE = 97, LIT = 98, COPPER = 99, RIDGE = 100;
 
-export const NPAL = 79;
+export const NPAL = RIDGE + 1;
 
 // prettier-ignore
 export const NIGHT_HEX = [
@@ -33,7 +37,10 @@ export const NIGHT_HEX = [
   '#1e1e4a',
   '#5c4a2e','#3f3224','#6e6046','#3e2622','#f2f6ff','#3e2c3a','#22304a','#203a30','#46301e',
   '#2e2a48','#1e2c5c','#7a6430','#4a4e5e',
-  '#ff3a2c'];
+  '#ff3a2c',
+  '#0b1327','#103438','#53724c','#235358','#382036','#71403b','#80503b','#bc9163',
+  '#0b0d21','#1a2547','#375384','#191833','#38314c','#973449','#451534',
+  '#ffdd83','#ff4756','#47f9ad','#92deff','#e18e52','#ab553b','#342855'];
 
 // prettier-ignore
 export const DAY_HEX = [
@@ -48,7 +55,10 @@ export const DAY_HEX = [
   '#8da4c0',
   '#e9c25c','#c79d52','#f4ecd2','#c7783a','#e8eef4','#e8a2ac','#8cb6d8','#92cea6','#eca05a',
   '#b8a4d8','#3f72c4','#e0b545','#eef0ee',
-  '#ff4436'];
+  '#ff4436',
+  '#163541','#186054','#b5ca55','#69a249','#824340','#b05739','#eca961','#fff1c3',
+  '#27213c','#214566','#5393a7','#666578','#c9b8a0','#f04445','#80243e',
+  '#ffe376','#e22340','#199367','#73d6e5','#90bcd4','#ca8150','#a0b0c7'];
 
 const rgb = (h: string) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 export const NIGHT_RGB = NIGHT_HEX.map(rgb);
@@ -60,8 +70,8 @@ function flags(list: number[]) {
   return a;
 }
 /** Light sources: reflect in wet streets and keep their night color when lit. */
-export const BRIGHT = flags([WWARM, WCOOL, MAG, CYAN, AMB, LIGHT, AMBD, WHITE, HALO, RAINB, FWG, BOLT, SUN, MOON, LEDW, SIGR]);
-export const EMISSIVE = flags([WWARM, WCOOL, MAG, CYAN, AMB, LIGHT, HALO, FWG, BOLT, SUN, MOON, GLOWI, LEDW, SIGR]);
+export const BRIGHT = flags([FILAMENT, RUBY, MINT, ICE, LIT, WWARM, WCOOL, MAG, CYAN, AMB, LIGHT, AMBD, WHITE, HALO, RAINB, FWG, BOLT, SUN, MOON, LEDW, SIGR]);
+export const EMISSIVE = flags([FILAMENT, RUBY, MINT, ICE, LIT, WWARM, WCOOL, MAG, CYAN, AMB, LIGHT, HALO, FWG, BOLT, SUN, MOON, GLOWI, LEDW, SIGR]);
 export const SKYIDX = flags([SKY1, SKY2, SKY3, SKY4, HAZE, GLOWO, GLOWI]);
 export const FOGOK = flags([SKY1, SKY2, SKY3, SKY4, FARB, BFAR, BMID, BNEAR, WDIM, STONE, ASPH, WET, STEEL, CLOUD, CLOUDD, CHURCH, CHURCHD, FPINK, FBLUE, FGREEN, FORNG, FLILAC, TILEW]);
 export const HALOOK = flags([SKY1, SKY2, SKY3, SKY4, HAZE, FARB, BFAR, BMID, BNEAR, WDIM, STONE, STONEL, ASPH, WET, STEEL, FOG, SNOW, SNOWS, CLOUD, CLOUDD,
@@ -71,7 +81,7 @@ export const GROUND = flags([STONE, STONEL, ASPH, WET, HALO]);
 
 /** What a wet road mirrors for each source index. */
 export const REFL = new Uint8Array(NPAL).fill(WET);
-for (const [a, b] of [[WWARM, AMBD], [WCOOL, CYAND], [MAG, MAGD], [MAGD, WOOD], [CYAN, CYAND], [CYAND, FOG], [AMB, AMBD],
+for (const [a, b] of [[FILAMENT, WWARM], [RUBY, WINE], [MINT, MOSS], [ICE, GLAZE], [LIT, COPPER], [WWARM, AMBD], [WCOOL, CYAND], [MAG, MAGD], [MAGD, WOOD], [CYAN, CYAND], [CYAND, FOG], [AMB, AMBD],
   [LIGHT, WWARM], [AMBD, WOOD], [LEDW, RAIN], [CHURCH, AMBD], [CHURCHL, AMBD], [WHITE, RAIN], [HALO, WWARM], [RAINB, RAIN], [RAIN, FOG], [VOID, ASPH], [BNEAR, ASPH],
   [SKY3, FOG], [SKY4, FOG], [HAZE, FOG], [CLOUD, FOG], [SNOW, RAIN], [FWG, CGREEN], [BOLT, RAINB], [SUN, LIGHT], [MOON, RAIN], [SIGR, CRED]])
   REFL[a] = b;

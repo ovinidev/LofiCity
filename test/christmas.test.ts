@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { shoppingBag } from '../src/actors/street-rules.ts';
+import { BRIGHT, DAY_HEX, EMISSIVE, FILAMENT, ICE, LIT, MINT, NIGHT_HEX, NPAL, REFL, RUBY, WET } from '../src/engine/palette.ts';
 import { CITIES } from '../src/sky/cities.ts';
 import { calendar } from '../src/sky/time.ts';
 import { christmas, christmasOverride } from '../src/sky/christmas.ts';
@@ -26,4 +28,26 @@ test('only the three remakes accept explicit Christmas previews, otherwise follo
   }
   assert.equal(christmasOverride('rua-comercio', '0'), null);
   assert.equal(christmasOverride('rain-corner', '1'), null);
+});
+
+test('shopping bags are opt-in and ordinary paper bags become wrapped gifts at Christmas', () => {
+  for (let i = 0; i < 3; i++) {
+    assert.equal(shoppingBag(i), null);
+    assert.equal(shoppingBag(i, false), i === 0 ? 'paper' : null);
+    assert.equal(shoppingBag(i, true), 'gift');
+  }
+});
+
+test('all indices fit below transparent 255 and the new lights have wet-street reflections', () => {
+  assert.ok(NPAL <= 255);
+  for (const palette of [DAY_HEX, NIGHT_HEX]) {
+    assert.equal(palette.length, NPAL);
+    for (const hex of palette) assert.match(hex, /^#[a-f\d]{6}$/i);
+  }
+  for (const light of [FILAMENT, RUBY, MINT, ICE, LIT]) {
+    assert.equal(BRIGHT[light], 1);
+    assert.equal(EMISSIVE[light], 1);
+    assert.notEqual(REFL[light], WET);
+    assert.ok(REFL[light] < NPAL);
+  }
 });

@@ -1,7 +1,11 @@
 import type { Cal } from './time';
 
+export function hasChristmasArt(scene: string) {
+  return scene === 'praca-matriz' || scene === 'praca-cultura' || scene === 'centro-teatro';
+}
+
 export function christmasOverride(scene: string, value: string | null) {
-  if (scene !== 'praca-matriz' && scene !== 'praca-cultura' && scene !== 'centro-teatro') return null;
+  if (!hasChristmasArt(scene)) return null;
   return value === '1' ? true : value === '0' ? false : null;
 }
 

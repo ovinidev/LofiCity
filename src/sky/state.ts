@@ -7,7 +7,7 @@ import { gateRain, usableObs } from './rain-gate';
 import { birdActivity, density } from './rhythm';
 import { type Cal, calendar, doyOf, inDoy, moonElev, moonHourAngle, moonPhase, solarHour, sunElev } from './time';
 import { type WxKind, sampleAt } from './weather-feed';
-import { christmas, christmasOverride } from './christmas';
+import { christmas, christmasOverride, hasChristmasArt } from './christmas';
 import { parseWindOverride } from './wind-rules';
 
 export const S = {
@@ -152,7 +152,9 @@ export function direct(ms: number, city: City, dtSim: number, scene = '') {
   S.festa = esp && inDoy(doy, doyOf(...FESTA_PADROEIRA.from), doyOf(...FESTA_PADROEIRA.to));
   S.procissao = esp && doy === doyOf(...FESTA_PADROEIRA.to) && hourIn(h, 17, 21.5);
   S.saoJoao = br && inDoy(doy, doyOf(5, 1), doyOf(5, 30));
-  S.natal = br && christmas(cal, christmasOverride(scene, xmas));
+  S.natal = br && (hasChristmasArt(scene)
+    ? christmas(cal, christmasOverride(scene, xmas))
+    : inDoy(doy, doyOf(11, 1), doyOf(0, 6)));
   if (br) S.stallOpen = hourIn(h, 17, 23.5);
   S.fireworks = fireworksAt(cal, city) && S.rain + S.snow < 0.3;
 
