@@ -17,7 +17,7 @@
 import { G, L, Lget, Lp, WW, blitLayer, newLayer, put, rect } from '../engine/gfx';
 import { hashf, mulberry32 } from '../engine/math';
 import {
-  BARK, BFAR, BNEAR, CBEIGE, CBLUE, CGREEN, CHURCH, CHURCHD, CNAVY, CRED, CYELL, FBLUE, FPINK, LEAFG, LEAFGD, LEDW, LIGHT, AMB,
+  BARK, BFAR, BNEAR, CBEIGE, CBLUE, CGREEN, CHURCH, CHURCHD, CHURCHL, CNAVY, CRED, CYELL, FBLUE, FPINK, LEAFG, LEAFGD, LEDW, LIGHT, AMB,
   MAG, STEEL, STONE, STONEL, VOID, WHITE, WOOD, WWARM, TILEW, SKIN1, SKIN2, SKIN3, SKIN4, HAIR1, HAIR2, HAIR3, CORNG,
   WCOOL, UMB, MAGD,
 } from '../engine/palette';
@@ -45,7 +45,7 @@ const HORIZON = 108, STREET = 147, SH = 180 - STREET;
 /** Rows of the layout: building ground, foot of the red steps, retaining-wall top, sidewalk. */
 const BASE = 112, PLAZA = 119, WALL = 125, WALK = 140;
 /** The building (centre BX) and the two flights of steps, which in the photo sit left of its centre. */
-const BX = 250, B0 = 198, B1 = 302, BTOP = 94;
+const BX = 250, B0 = 198, B1 = 302, BTOP = 94, GABLE = BTOP - 12;
 const RED0 = 156, RED1 = 250, BLUE0 = 96, BLUE1 = 248;
 /** The zebra crossing on the road, in front of the right half of the blue steps (world x). */
 const ZEBRA0 = 212, ZEBRA1 = 236;
@@ -92,8 +92,13 @@ function buildFar() {
 function araucaria(x: number, ground: number, h: number) {
   L(mid, x, ground - h, 1, h, BARK);
   for (let y = ground - h + 3, k = 0; y < ground - 14; y += 5, k++) {
-    const u = (y - (ground - h)) / h, half = Math.round(2 + u * 12);
-    for (let i = -half; i <= half; i++) { const droop = Math.round((i * i) / (half * half + 1) * 2); Lp(mid, x + i, y + droop, LEAFGD); if (Math.abs(i) < half - 1 && (i + k) % 3) Lp(mid, x + i, y + droop - 1, LEAFG); }
+    const u = (y - (ground - h)) / h, half = Math.round(2 + u * 16);
+    for (let i = -half; i <= half; i++) {
+      const tip = y + Math.round(3 * (i / half) ** 2);
+      const needles = 1 + ((i * i + k) % 3);
+      L(mid, x + i, tip - needles + 1, 1, needles, LEAFGD);
+      if (i < half / 2 && (k + i) % 4) Lp(mid, x + i, tip - needles, LEAFG);
+    }
   }
   L(mid, x - 1, ground - h - 2, 3, 3, LEAFG);
 }
@@ -111,24 +116,39 @@ function buildBuilding() {
   L(mid, B0 - 1, BTOP - 2, B1 - B0 + 2, 2, TILEW); L(mid, B0, BTOP, B1 - B0, 1, CHURCHD);
   L(mid, B0, BASE - 2, B1 - B0, 2, TILEW);
   for (const px of [B0, B1 - 2]) L(mid, px, BTOP, 2, BASE - BTOP, TILEW);
+  L(mid, B0 + 2, BTOP + 1, B1 - B0 - 4, 1, CHURCHD);
+  for (const x of [B0 + 16, B1 - 18]) {
+    L(mid, x, BTOP + 2, 2, 14, CHURCHL);
+    L(mid, x + 2, BTOP + 2, 1, 14, CHURCHD);
+  }
   // wings: two windows each, panes in blue and red (left) and yellow and red (right), white frames
   for (const [wx, a, b] of [[B0 + 7, CBLUE, CRED], [B0 + 21, CRED, CBLUE], [BX + 24, CYELL, CRED], [BX + 38, CRED, CYELL]] as const) {
+    L(mid, wx - 2, BTOP + 3, 12, 13, CHURCHD);
     L(mid, wx - 1, BTOP + 4, 10, 11, TILEW);
+    L(mid, wx - 2, BTOP + 14, 12, 1, CHURCHL);
     for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) panes.push({ x: wx + i * 4, y: BTOP + 5 + j * 5, c: (i + j) % 2 ? b : a });
   }
   L(mid, B0 + 3, BASE - 9, 3, 7, CORNG); // the small side door
   // raised central bay with a rounded gable and a medallion
-  const c0 = BX - 18, c1 = BX + 18, ctop = BTOP - 8;
+  const c0 = BX - 18, c1 = BX + 18, ctop = GABLE;
+  L(mid, c1, BTOP, 3, BASE - BTOP, CHURCHD);
   L(mid, c0, ctop, c1 - c0, BASE - ctop, CHURCH);
   L(mid, c0 - 1, ctop - 1, c1 - c0 + 2, 1, TILEW);
   for (const px of [c0, c1 - 2]) L(mid, px, ctop, 2, BASE - ctop, TILEW);
-  for (let i = -14; i <= 14; i++) { const y = Math.round(ctop - 1 - Math.sqrt(Math.max(0, 1 - (i / 14) ** 2)) * 7); L(mid, BX + i, y, 1, ctop - y, CHURCH); Lp(mid, BX + i, y, TILEW); }
+  for (let i = -14; i <= 14; i++) { const y = Math.round(ctop - 1 - Math.sqrt(Math.max(0, 1 - (i / 14) ** 2)) * 7); L(mid, BX + i, y, 1, ctop - y, CHURCH); Lp(mid, BX + i, y, TILEW); Lp(mid, BX + i, y + 2, CHURCHD); }
   for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (i * i + j * j <= 5) Lp(mid, BX + i, ctop - 4 + j, i * i + j * j > 2 ? TILEW : CHURCHD);
+  L(mid, c0, ctop, c1 - c0, 1, CHURCHD);
+  L(mid, c0, ctop + 21, c1 - c0, 1, CHURCHL);
+  L(mid, c0, ctop + 22, c1 - c0, 1, CHURCHD);
   // two small arched windows each side of the door, in two rows
   for (const wx of [c0 + 4, c0 + 9, c1 - 12, c1 - 7]) for (const wy of [ctop + 3, ctop + 12]) { archL(wx - 1, wy - 1, 5, 8, TILEW); archL(wx, wy, 3, 6, BNEAR); BAY_WINS.push({ x: wx, y: wy }); }
   // the arched blue door with its white outline and a white step
+  archL(BX - 8, BASE - 20, 16, 20, CHURCHD);
   archL(BX - 7, BASE - 18, 14, 18, TILEW); archL(BX - 5, BASE - 16, 10, 16, CBLUE);
   L(mid, BX - 4, BASE - 10, 3, 1, FBLUE); L(mid, BX + 1, BASE - 10, 3, 1, FBLUE); L(mid, BX, BASE - 13, 1, 13, CNAVY);
+  L(mid, BX - 5, BASE - 11, 10, 1, TILEW);
+  L(mid, BX, BASE - 15, 1, 4, TILEW);
+  for (const dx of [-4, 2]) L(mid, BX + dx, BASE - 8, 2, 6, CNAVY);
   L(mid, BX - 9, BASE - 1, 18, 1, TILEW);
 }
 
@@ -142,7 +162,14 @@ function buildSides() {
 
 function buildPlaza() {
   // red/pink block paving of the plaza, then red steps with pale nosings up to the building
-  for (let y = BASE; y < WALL; y++) for (let x = 0; x < WW; x++) Lp(mid, x, y, y % 3 === 0 && x % 2 === 0 || (x + ((y / 3) | 0) * 3) % 6 === 0 ? FPINK : CRED);
+  for (let y = BASE; y < WALL; y++) {
+    L(mid, 0, y, WW, 1, CRED);
+    const row = Math.floor((y - BASE) / 3);
+    for (let x = (row % 2) * 4; x < WW; x += 8) {
+      if ((y - BASE) % 3 === 0) L(mid, x, y, 7, 1, MAGD);
+      else if ((y - BASE) % 3 === 1) L(mid, x, y, 3, 1, FPINK);
+    }
+  }
   for (let k = 0; k < 4; k++) {
     const y = BASE + k * 2, x0 = RED0 - k * 2, x1 = RED1 + k;
     L(mid, x0, y, x1 - x0, 2, CRED); L(mid, x0, y, x1 - x0, 1, TILEW);
@@ -158,11 +185,17 @@ function buildFront() {
   L(front, 0, WALL, WW, WALK - WALL, TILEW);
   for (let y = WALL + 3; y < WALK; y += 3) for (let x = (y % 2) * 2; x < WW; x += 4) Lp(front, x, y, STONEL);
   L(front, 0, WALL, WW, 2, CGREEN); L(front, 0, WALL + 2, WW, 1, STONEL);
+  L(front, 0, WALK - 2, WW, 2, STONE);
+  for (let x = 0; x < WW; x += 18) L(front, x, WALL + 3, 1, WALK - WALL - 5, STONEL);
   // broad blue steps from the sidewalk up to the plaza, left of centre as in the photo
   for (let k = 0; k < 5; k++) {
     const y = WALL + k * 3, x0 = BLUE0 - k * 3, x1 = BLUE1 + k;
     L(front, x0, y, x1 - x0, 3, CBLUE); L(front, x0, y, x1 - x0, 1, FBLUE);
     L(front, x0 - 2, y, 2, WALK - y, TILEW); L(front, x1, y, 2, WALK - y, TILEW); // tiled cheeks
+    L(front, x0, y + 2, x1 - x0, 1, CNAVY);
+    L(front, x0, y, 5 - k, 2, CBLUE);
+    L(front, x0 - 2, y + 2, 2, 1, STONE);
+    L(front, x1, y + 2, 2, 1, STONE);
   }
   // small yellow steps at the far right corner
   for (let k = 0; k < 4; k++) { L(front, 462 - k * 3, WALL + 3 + k * 3, 18 + k * 3, 3, CYELL); L(front, 462 - k * 3, WALL + 3 + k * 3, 18 + k * 3, 1, TILEW); }
@@ -180,9 +213,14 @@ function buildFront() {
   x = ESP.x;
   for (const ch of 'ESPERANÇA') { letters.push({ ch, x }); x += 4 * SC; }
   letters.forEach(({ ch, x: lx }, i) => {
-    const fill = i % 2 ? TILEW : CRED, dots = i % 2 ? CRED : TILEW;
-    text(front, ch, lx + 1, SIGN_Y + 1, BNEAR, SC); text(front, ch, lx, SIGN_Y, fill, SC);
-    for (let y = SIGN_Y; y < SIGN.base + SC; y++) for (let xx = lx; xx < lx + 3 * SC; xx++) if (Lget(front, xx, y) === fill && (xx - lx) % SC === 1 && (y - SIGN_Y) % SC === 1 && (xx + y) % 2 === 0) Lp(front, xx, y, dots);
+    const fill = i % 2 ? TILEW : CRED;
+    // A thin rim separates the red letters from the trees and the red paving.
+    text(front, ch, lx + 1, SIGN_Y + 2, CNAVY, SC);
+    for (const [dx, dy] of [[-1, 0], [0, -1], [1, 0], [0, 1]]) {
+      text(front, ch, lx + dx, SIGN_Y + dy, BNEAR, SC);
+    }
+    text(front, ch, lx, SIGN_Y, fill, SC);
+    for (let y = SIGN_Y; y < SIGN.base + SC; y++) for (let xx = lx; xx < lx + 3 * SC; xx++) if (Lget(front, xx, y) === fill && (xx - lx) % SC === 1 && (y - SIGN_Y) % SC === 1 && (xx + y) % 2 === 0) Lp(front, xx, y, FPINK);
   });
   const { x: hx, y: hy, w, h } = HEART;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
@@ -191,7 +229,12 @@ function buildFront() {
   }
   for (let k = 0; k < heartPx.length; k += 2) Lp(front, heartPx[k] + 1, heartPx[k + 1] + 1, BNEAR);
   for (let k = 0; k < heartPx.length; k += 2) Lp(front, heartPx[k], heartPx[k + 1], CRED);
-  L(front, hx + 5, hy + 3, 3, 2, FPINK); // highlight
+  for (let k = 0; k < heartPx.length; k += 2) {
+    const px = heartPx[k], py = heartPx[k + 1];
+    if (Lget(front, px + 1, py + 1) === BNEAR) Lp(front, px, py, MAGD);
+  }
+  L(front, hx + 4, hy + 3, 4, 1, TILEW);
+  L(front, hx + 3, hy + 4, 2, 2, FPINK);
 }
 
 function buildGround() {
@@ -219,7 +262,7 @@ function lit() {
   // Christmas: lights along the gable and roofline
   if (S.natal && n) {
     for (let x = B0; x < B1; x += 3) put(x, BTOP - 3, ((x + ((t * 3) | 0)) % 9) ? LIGHT : AMB);
-    for (let i = -14; i <= 14; i += 2) put(BX + i, Math.round(BTOP - 9 - Math.sqrt(Math.max(0, 1 - (i / 14) ** 2)) * 7) - 1, LIGHT);
+    for (let i = -14; i <= 14; i += 2) put(BX + i, Math.round(GABLE - 1 - Math.sqrt(Math.max(0, 1 - (i / 14) ** 2)) * 7) - 1, LIGHT);
   }
 }
 
