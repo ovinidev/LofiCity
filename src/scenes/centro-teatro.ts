@@ -2,7 +2,7 @@
    the centre), drawn from the owner's photo (a Street View capture, used as reference only; it is not
    in the repo). In the middle the tall cream-tiled block with two bands of dark glass, a white canopy
    over the open shop floor, red-white-blue bands on its pillars, and on top a white billboard with
-   the "DECORAMA" logo (blue letters on a brown block), "CASA DE AMIGOS" under it, small brand panels
+   the "DECORAMA" logo (blue lettering beneath a red roof), "CASA DE AMIGOS" under it, small brand panels
    either side, a rounded parapet and a row of floodlights. On the left: an orange house with tiled
    roofs and the "ZARB" board, the lilac building with "JM BOLOS", the red "ÓTICAS DINIZ" signs, a
    yellow sign and a grey building, a concrete pole and a street light. On the right: the white
@@ -65,7 +65,7 @@ function buildFar() {
 /** The tall block with the billboard. */
 function buildBlock() {
   // rounded parapet behind the billboard
-  for (let i = -13; i <= 13; i++) { const y = Math.round(34 - Math.sqrt(1 - (i / 13) ** 2) * 8); L(mid, BX + i, y, 1, 36 - y, CBEIGE); Lp(mid, BX + i, y, STONE); }
+  for (let i = -13; i <= 13; i++) { const y = Math.round(34 - Math.sqrt(1 - (i / 13) ** 2) * 8); L(mid, BX + i, y, 1, 36 - y, CBEIGE); L(mid, BX + i, y, 1, 2, CRED); }
   // facade: cream tiles
   L(mid, B0, 70, B1 - B0, GROUND - 70, CBEIGE);
   for (let y = 72; y < 111; y += 4) L(mid, B0, y, B1 - B0, 1, STONEL);
@@ -76,29 +76,83 @@ function buildBlock() {
     L(mid, x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, STONE);
     for (let x = x0; x < x1; x += 8) glass.push({ x, y: y0, w: Math.min(7, x1 - x), h: y1 - y0, kind: 'win', rank: wr(), tv: false });
   }
+  // Tiled centre pier and the reveal below the overhanging fascia.
+  L(mid, 248, 71, 1, 40, TILEW);
+  L(mid, 255, 71, 1, 40, STONE);
+  L(mid, B0, 108, B1 - B0, 1, TILEW);
   // white canopy, the open shop floor in two bays, pillars with red-white-blue bands
   L(mid, 181, 111, 122, 3, TILEW); L(mid, 181, 114, 122, 1, STONE);
   shops.push({ x: B0 + 3, y: 116, w: 248 - B0 - 3, h: GROUND - 116, kind: 'shop', rank: 0, tv: false });
   shops.push({ x: 258, y: 116, w: B1 - 261, h: GROUND - 116, kind: 'shop', rank: 0.1, tv: false });
   for (const px of [B0, 248, B1 - 3]) { L(mid, px, 114, px === 248 ? 10 : 3, GROUND - 114, CBEIGE); L(mid, px, 121, px === 248 ? 10 : 3, 3, CRED); L(mid, px, 124, px === 248 ? 10 : 3, 2, TILEW); L(mid, px, 126, px === 248 ? 10 : 3, 3, CBLUE); }
   // the billboard
-  L(mid, B0 - 1, 34, B1 - B0 + 2, 37, TILEW); L(mid, B0 - 1, 34, B1 - B0 + 2, 1, STONE); L(mid, B0 - 1, 70, B1 - B0 + 2, 1, STONE);
-  for (const x of [B0 + 2, B1 - 17]) for (const [y, c] of [[38, STONEL], [45, CBLUE], [52, CRED], [59, STONEL]] as const) L(mid, x, y, 14, 5, c); // small brand panels
-  // floodlights on posts along the top
-  for (let x = B0 + 4; x < B1; x += 13) { L(mid, x, 23, 1, 11, STEEL); L(mid, x - 1, 22, 3, 2, STONE); }
-  logo(mid);
+  L(mid, B0 - 1, 34, B1 - B0 + 2, 37, TILEW); L(mid, B0 - 1, 34, B1 - B0 + 2, 1, CRED); L(mid, B0 - 1, 70, B1 - B0 + 2, 1, STONE);
+  for (const x of [B0 + 2, B1 - 15]) {
+    for (const [y, c] of [[38, CNAVY], [46, CGREEN], [54, CRED]] as const) {
+      L(mid, x, y, 12, 6, STONEL);
+      L(mid, x + 1, y, 10, 5, TILEW);
+      L(mid, x + 2, y + 2, 8, 2, c);
+    }
+  }
+  for (let x = B0 + 4; x < B1; x += 13) {
+    L(mid, x, 23, 1, 11, STEEL);
+    L(mid, x - 2, 21, 5, 3, BNEAR);
+    L(mid, x - 1, 22, 3, 1, STONEL);
+    L(mid, x + 2, 35, 3, 2, STONEL);
+  }
+  logo();
 }
 
-/** "DECORAMA" in blue letters with a brown 3D block behind, and "CASA DE AMIGOS" under it. */
-function logo(ly: Uint8Array | null) {
-  const w = textW('DECORAMA', 2), x = BX - (w >> 1), y = 46;
-  if (ly) {
-    for (let j = 0; j < 16; j++) L(ly, x - 5 + (j >> 2), y - 4 + j, w + 8, 1, WOOD); // slanted brown block
-    text(ly, 'DECORAMA', x + 2, y + 2, VOID, 2);
+/** Pitched red surround, yellow inset and the tall blue shop lettering. */
+function logo() {
+  for (let dx = -37; dx <= 37; dx++) {
+    const roof = 36 + Math.round(Math.abs(dx) / 5);
+    L(mid, BX + dx, roof, 1, 3, CRED);
+    if (Math.abs(dx) > 35) continue;
+    L(mid, BX + dx, roof + 3, 1, 60 - roof, CRED);
+    if (Math.abs(dx) < 33) L(mid, BX + dx, roof + 3, 1, 58 - roof, CYELL);
   }
-  text(ly, 'DECORAMA', x + 1, y + 1, CNAVY, 2);
-  text(ly, 'DECORAMA', x, y, FBLUE, 2);
-  text(ly, 'CASA DE AMIGOS', BX - (textW('CASA DE AMIGOS') >> 1), 64, CNAVY);
+  // The lower-case word mark follows the roof pitch. Draw the relief first.
+  for (const offset of [1, 0]) {
+    let x = BX - 32 + offset;
+    for (const ch of 'decorama') {
+      const y = 42 + Math.round(Math.abs(x - offset + 3 - BX) / 5) + offset;
+      const h = 59 + offset - y;
+      const ink = offset ? VOID : CBLUE;
+      const stroke = (dx: number, dy: number, w: number, height: number) => L(mid, x + dx, y + dy, w, height, ink);
+      stroke(0, ch === 'a' ? 5 : 1, 2, h - (ch === 'a' ? 5 : 1));
+      stroke(1, 0, 4, 2);
+      if (ch !== 'r' && ch !== 'm') stroke(1, h - 2, 5, 2);
+      if (ch === 'a' || ch === 'e') stroke(1, 5, 5, 2);
+      if (ch === 'd') stroke(4, -4, 2, h + 4);
+      if (ch === 'e') stroke(4, 1, 2, 5);
+      if (ch === 'o' || ch === 'a' || ch === 'm') stroke(4, 1, 2, h - 1);
+      if (ch === 'm') { stroke(5, 0, 4, 2); stroke(8, 1, 2, h - 1); }
+      x += ch === 'm' ? 11 : ch === 'r' ? 6 : 8;
+    }
+  }
+  text(mid, 'CASA DE AMIGOS', BX - (textW('CASA DE AMIGOS') >> 1), 64, CNAVY);
+}
+
+/** Continuous diagonal reflections across the panes, retaining the shared night lighting. */
+function shopWindows() {
+  drawOpenings(glass, false);
+  const night = isNight();
+  for (const pane of glass) {
+    if (pane.x < B0 || pane.x >= B1) continue;
+    const { x, y, w, h } = pane;
+    if (!night) {
+      rect(x, y, w, h, BNEAR);
+      for (let j = 1; j < h - 2; j++) for (let i = 0; i < w; i++) {
+        const stripe = (x + i + (j >> 1)) % 33;
+        if (stripe < 7 || stripe === 9) put(x + i, y + j, stripe === 0 ? STEEL : BMID);
+      }
+      rect(x, y + h - 2, w, 1, WDIM);
+    }
+    rect(x, y, w, 1, VOID);
+    rect(x, y + h - 1, w, 1, BNEAR);
+    put(x, y + 2, STONEL);
+  }
 }
 
 /** A shop board with lettering centred on it. */
@@ -175,7 +229,7 @@ function buildFront() {
   for (const l of LAMPS) lampPost(front, l);
   pole(front, 165, GROUND, 74);
   // wires from the pole across to the traffic-light pole and off the frame, as in the photo
-  for (const [x0, y0, x1, y1, s] of [[166, 68, 480, 40, 10], [166, 70, 480, 50, 12], [166, 72, 380, 58, 6], [0, 46, 166, 68, 6], [0, 52, 166, 70, 8], [0, 40, 480, 30, 22]] as const) wire(front, x0, y0, x1, y1, s);
+  for (const [x0, y0, x1, y1, s] of [[166, 68, 480, 40, 10], [166, 70, 480, 50, 12], [166, 72, 380, 58, 6], [0, 46, 166, 68, 6], [0, 52, 166, 70, 8], [0, 40, 480, 30, 27]] as const) wire(front, x0, y0, x1, y1, s);
   // the near sidewalk corner (bottom right) and the traffic-light pole standing on it
   for (let x = 356; x < WW; x++) { const top = 176 + (x < 372 ? Math.round(((372 - x) / 16) ** 2 * 4) : 0); if (top < 180) { L(near, x, top, 1, 180 - top, STONEL); Lp(near, x, top, TILEW); } }
   for (let x = 356; x < WW; x++) { const top = 176 + (x < 372 ? Math.round(((372 - x) / 16) ** 2 * 4) : 0); if (top < 180) L(near, x, top, 1, 1, CYELL); }
@@ -214,9 +268,13 @@ function shopFloor() {
 /** At night the floodlights on top light up the billboard. */
 function billboard() {
   if (!isNight()) return;
-  for (let y = 35; y < 70; y++) for (let x = B0; x < B1; x++) if (getW(x, y) === TILEW) put(x, y, WHITE);
+  for (let y = 35; y < 70; y++) for (let x = B0; x < B1; x++) {
+    const face = getW(x, y);
+    if (face === TILEW) put(x, y, WHITE);
+    if (face === CYELL) put(x, y, AMB);
+    if (face === CBLUE) put(x, y, FBLUE);
+  }
   for (let x = B0 + 4; x < B1; x += 13) { put(x, 22, LIGHT); put(x - 1, 22, LIGHT); put(x + 1, 22, LIGHT); }
-  logo(null);
 }
 
 /** Motorcycles parked at the far kerb on the right, and a white car at the end of the row. */
@@ -343,7 +401,7 @@ function render() {
   drawSky(HORIZON); drawAnimalsSky(); drawLightning();
   blitLayer(far); drawFireworks();
   blitLayer(mid);
-  drawOpenings(shops, shopsOpen()); drawOpenings(glass, false); shopFloor(); billboard();
+  drawOpenings(shops, shopsOpen()); shopWindows(); shopFloor(); billboard();
   drawFarPrecip();
   blitLayer(front);
   for (const l of LAMPS) { lampLight(l); lampPool(l); }

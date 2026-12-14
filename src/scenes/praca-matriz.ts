@@ -54,7 +54,12 @@ const laneX = (y: number, u: number) => xl(y) + u * (xr(y) - xl(y));
 /** Ground at world (x, y) from row 134 down: plaza pavers, yellow curbs, asphalt with paint, sidewalk. */
 function groundAt(x: number, y: number): number {
   const a = xl(y), b = xr(y), w = b - a;
-  if (x < a - 2) return y % 3 === 0 || (x + ((y / 3) | 0) * 2) % 5 === 0 ? STONE : STONEL;
+  if (x < a - 2) {
+    // Paving joints spread towards the viewer, converging by the church steps.
+    const row = Math.floor(Math.sqrt(y - 126) * 3);
+    const block = (x - CX) * 40 / (y - 103) + (row % 2) * 5;
+    return row !== Math.floor(Math.sqrt(y - 127) * 3) || Math.abs(block % 10) < 1 ? STONE : STONEL;
+  }
   if (x < a) return CYELL;
   if (x >= b + 2) return y % 4 === 0 || x % 6 === 0 ? STONE : STONEL;
   if (x >= b) return CYELL;
@@ -88,12 +93,35 @@ function arch(ly: Uint8Array | null, x: number, y: number, w: number, h: number,
 interface Glass { x: number; y: number; w: number; h: number }
 /** Framed arched opening: cream surround, `c` inside. Returns the inner rect for night lighting. */
 function opening(x: number, y: number, w: number, h: number, c: number): Glass {
-  arch(mid, x - 1, y - 1, w + 2, h + 1, CHURCHL); arch(mid, x, y, w, h, c);
+  // Recessed arch, sunlit reveal on the right and a projecting stone sill.
+  arch(mid, x - 2, y - 3, w + 4, h + 3, CHURCHD);
+  arch(mid, x - 1, y - 2, w + 3, h + 2, CHURCHL);
+  arch(mid, x, y, w, h, c);
+  if (c === WOOD) {
+    for (const dx of [1, w / 2 + 1]) for (const dy of [10, 20]) {
+      L(mid, x + dx, y + dy, w / 2 - 2, 8, BARK);
+      L(mid, x + dx + 1, y + dy + 1, w / 2 - 3, 6, WOOD);
+    }
+  } else {
+    L(mid, x - 2, y + h, w + 4, 1, CHURCHL);
+    L(mid, x - 1, y + h + 1, w + 4, 1, CHURCHD);
+  }
   return { x, y, w, h };
 }
-/** Smooth cream pilaster with a shaded right edge. */
+/** Stepped pilaster with a shadow falling to the right. */
 function pilaster(x: number, y0: number, w: number, y1: number) {
-  L(mid, x, y0, w, y1 - y0, CHURCHL); L(mid, x + w - 1, y0, 1, y1 - y0, CHURCH);
+  L(mid, x, y0, w, y1 - y0, CHURCHL);
+  L(mid, x + w - 1, y0, 1, y1 - y0, CHURCHD);
+  if (w < 5) return;
+  L(mid, x + w, y0 + 2, 2, y1 - y0 - 2, CHURCHD);
+  for (let y = y0 + 4; y < y1 - 6; y += 5) {
+    L(mid, x, y, w - 1, 1, CHURCH);
+    Lp(mid, x + 1, y + 1, TILEW);
+  }
+  for (const y of [y0 + 1, y1 - 6, y1 - 2]) {
+    L(mid, x - 1, y, w + 2, 1, CHURCHL);
+    L(mid, x, y + 1, w + 2, 1, CHURCHD);
+  }
 }
 /** Little balustrade: rail on top, balusters every other pixel, plinth below. */
 function balustrade(x0: number, x1: number, y: number, h: number) {
@@ -118,13 +146,22 @@ function buildChurch() {
   // side bays: sloped coping rising toward the tower
   for (let x = 202; x < TW0; x++) {
     const top = Math.round(52 - (x - 202) * 0.6), m = F0 + F1 - 1 - x;
-    for (const xx of [x, m]) { L(mid, xx, top, 1, 54 - top, CHURCH); L(mid, xx, top, 1, 2, CHURCHL); }
+    for (const xx of [x, m]) {
+      L(mid, xx, top, 1, 54 - top, CHURCH);
+      L(mid, xx, top, 1, 2, CHURCHL);
+      L(mid, xx, top + 2, 1, 2, CHURCHD);
+      Lp(mid, xx, top + 5, CHURCHL);
+    }
   }
   // outer bays: flat cornice with a balustrade
   for (const [a, b] of [[F0, 202], [278, F1]]) { L(mid, a - 1, 52, b - a + 2, 2, CHURCHL); L(mid, a, 54, b - a, 1, CHURCHD); balustrade(a, b, 45, 7); }
   // pilasters: corners and between bays, each capped with a small block
   for (const x of [F0, F1 - 8]) { pilaster(x, 42, 8, 130); L(mid, x - 1, 41, 10, 2, CHURCHL); L(mid, x + 2, 38, 4, 3, CHURCHL); }
   for (const x of [196, 278]) { pilaster(x, 40, 6, 130); L(mid, x - 1, 39, 8, 2, CHURCHL); L(mid, x + 1, 36, 4, 3, CHURCHL); }
+  for (const x of [174, 284]) {
+    L(mid, x, 56, 22, 2, CHURCHD);
+    L(mid, x, 59, 22, 1, CHURCHL);
+  }
   // impost band between windows and doors
   L(mid, F0, 98, F1 - F0, 1, CHURCHL); L(mid, F0, 99, F1 - F0, 1, CHURCHD);
   // tower shaft from the centre bay up to the belfry
@@ -132,6 +169,10 @@ function buildChurch() {
   pilaster(222, 54, 5, 130); pilaster(253, 54, 5, 130);
   pilaster(TW0, -40, 3, 54); pilaster(TW1 - 3, -40, 3, 54);
   L(mid, TW0 - 1, 52, TW1 - TW0 + 2, 2, CHURCHL);
+  // The tower projects over both sloping roofs.
+  for (let i = 0; i < 6; i++) L(mid, TW1 + i, 40 + i, 1, 14 - i, CHURCHD);
+  L(mid, TW0 + 3, 17, 24, 3, CHURCHD);
+  L(mid, TW0 + 3, 21, 24, 1, CHURCHL);
   // balcony under the clock
   balustrade(221, 259, 8, 6); L(mid, 221, 14, 38, 2, CHURCHL); L(mid, 222, 16, 36, 1, CHURCHD);
   // belfry with two tall louvred openings
@@ -154,8 +195,16 @@ function buildChurch() {
   for (const cx of [212, 268]) { winSide.push(opening(cx - 2, 66, 4, 26, BNEAR)); opening(cx - 4, 106, 8, 32, WOOD); L(mid, cx, 110, 1, 28, BARK); }
   for (const cx of [185, 295]) winOuter.push(opening(cx - 2, 70, 4, 48, BNEAR));
   mainDoor = opening(234, 102, 12, 36, WOOD); L(mid, CX, 106, 1, 32, BARK);
-  // pediment over the main door with the parish coat of arms
-  for (let i = 0; i < 13; i++) { Lp(mid, 228 + i, 96 - Math.round(i * 0.8), CHURCHL); Lp(mid, 252 - i, 96 - Math.round(i * 0.8), CHURCHL); }
+  // Swept pediment rising to the narrow panel under the paired lancets.
+  L(mid, CX - 3, 69, 7, 15, CHURCHD);
+  L(mid, CX - 2, 70, 5, 14, CHURCHL);
+  for (let i = -13; i <= 13; i++) {
+    const y = 83 + Math.round(13 * Math.sqrt(Math.abs(i) / 13));
+    L(mid, CX + i, y, 1, 98 - y, CHURCHL);
+    L(mid, CX + i, y, 1, 2, CHURCHD);
+  }
+  L(mid, 227, 98, 27, 2, CHURCHD);
+  // Parish coat of arms
   L(mid, 228, 97, 25, 1, CHURCHL);
   L(mid, 237, 87, 7, 8, GOLD); L(mid, 238, 88, 5, 6, CBLUE); Lp(mid, 238, 93, GOLD); Lp(mid, 242, 93, GOLD); Lp(mid, CX, 89, TILEW);
 }
@@ -227,7 +276,8 @@ function uplights() {
 
 function clock() {
   const cy = 0, n = isNight();
-  for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) { const d = i * i + j * j; if (d <= 36) put(CX + i, cy + j, d > 25 ? CHURCHL : n ? LIGHT : WHITE); }
+  for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) { const d = i * i + j * j; if (d <= 36) put(CX + i, cy + j, d > 25 ? BARK : n ? LIGHT : TILEW); }
+  for (const d of [-4, 4]) { put(CX + d, cy, CHURCHD); put(CX, cy + d, CHURCHD); }
   const h = S.cal.hour, hrs = ((h % 12) / 12) * Math.PI * 2, min = (h % 1) * Math.PI * 2;
   for (let k = 0; k <= 3; k++) put(CX + Math.sin(hrs) * k, cy - Math.cos(hrs) * k, VOID);
   for (let k = 0; k <= 5; k++) put(CX + Math.sin(min) * k, cy - Math.cos(min) * k, VOID);
